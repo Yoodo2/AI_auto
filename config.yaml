@@ -1,0 +1,52 @@
+# AI辅助UI自动化Page对象生成工具配置
+
+ai:
+  # AI服务提供商: openai, claude, 或 mock（模拟模式）
+  provider: "openai"
+  # API密钥，建议通过环境变量 OPENAI_API_KEY 设置
+  api_key: ""
+  # 使用的模型
+  model: "gpt-4-vision-preview"
+  # 超时时间（秒）
+  timeout: 30
+
+device:
+  # 首选平台: android 或 ios
+  preferred_platform: "android"
+  # 截图质量: high, medium, low
+  screenshot_quality: "high"
+  # DOM树获取超时时间（秒）
+  dom_timeout: 10
+
+generation:
+  # 最多识别多少个元素
+  max_elements: 20
+  # 元素识别最小置信度（0-1）
+  min_confidence: 0.8
+  # 默认输出目录
+  output_directory: "./pages"
+  # 是否覆盖已存在的文件
+  overwrite_existing: false
+
+logging:
+  # 日志级别: DEBUG, INFO, WARNING, ERROR
+  level: "INFO"
+  # 日志文件路径
+  file: "ai_page_generator.log"
+
+# 自定义元素命名规则
+naming:
+  # 忽略词列表
+  ignore_words: ["按钮", "输入框", "文本", "图片"]
+  # 替换映射
+  replace_map:
+    登录: "login"
+    注册: "register"
+    设置: "settings"
+    主页: "home"
+    个人中心: "profile"
+    隐私协议: "privacy"
+    同意: "agree"
+    不同意: "disagree"
+    勾选: "check"
+    并退出: "exit"

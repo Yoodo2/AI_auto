@@ -1,0 +1,5 @@
+# AI辅助UI自动化Page对象生成工具依赖
+appium-python-client>=2.0.0
+openai>=1.0.0
+requests>=2.25.0
+pillow>=8.0.0
