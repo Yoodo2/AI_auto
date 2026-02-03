@@ -5,9 +5,6 @@ AI辅助UI自动化Page对象生成工具 - 主程序
 """
 
 import os
-import sys
-sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
-
 from src.integration_manager import IntegrationManager
 
 def main():
@@ -40,8 +37,6 @@ def main():
 
     # 开始分析
     print("4. 开始分析页面...")
-    print("   - 设备连接检查...")
-    print("   - 捕获页面数据...")
     print("   - 调用AI分析中...")
 
     # 执行完整流程
@@ -51,12 +46,14 @@ def main():
         print(f"5. 分析完成，发现{result['elements_count']}个可交互元素")
         print(f"6. 生成预览（文件名：{result['filename']}，类名：{result['classname']}）")
 
+        if 'validation_rate' in result:
+            print(f"   验证结果: {result['valid_count']}/{result['elements_count']} ({result['validation_rate']*100:.1f}%) 定位器有效")
+
         confirm = input("   确认生成？[Y/n]: ").strip().lower()
 
         if confirm in ['', 'y', 'yes']:
             print(f"7. 生成成功！文件已保存到：{result['file_path']}")
         else:
-            # 删除已生成的文件
             if os.path.exists(result['file_path']):
                 os.remove(result['file_path'])
             print("已取消生成")

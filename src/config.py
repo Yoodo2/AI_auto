@@ -22,6 +22,8 @@ class ConfigManager:
                 'provider': 'openai',
                 'api_key': os.getenv('OPENAI_API_KEY', ''),
                 'model': 'gpt-4-vision-preview',
+                'qwen3_vl_model': 'qwen-vl-plus',
+                'qwen3_vl_base_url': 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
                 'timeout': 30
             },
             'device': {

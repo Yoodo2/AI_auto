@@ -46,8 +46,8 @@ class YoLoginPage(object):
             }
         }
         self.privacy_disagree_exit = Element(self.d, self.privacy_disagree_exit_locator)
-        # 手机号输入框
-        self.手机号_locator = {
+        # Phone number input
+        self.phone_input_locator = {
             'Android': {
                 'resource-id': 'phone_input'
             },
@@ -55,9 +55,9 @@ class YoLoginPage(object):
                 'name': 'phoneInput'
             }
         }
-        self.手机号 = Element(self.d, self.手机号_locator)
-        # 密码输入框
-        self.密码_locator = {
+        self.phone_input = Element(self.d, self.phone_input_locator)
+        # Password input
+        self.password_input_locator = {
             'Android': {
                 'resource-id': 'password_input'
             },
@@ -65,4 +65,4 @@ class YoLoginPage(object):
                 'name': 'passwordInput'
             }
         }
-        self.密码 = Element(self.d, self.密码_locator)
+        self.password_input = Element(self.d, self.password_input_locator)

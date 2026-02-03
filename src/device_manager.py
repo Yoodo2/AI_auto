@@ -9,7 +9,7 @@ import subprocess
 import platform
 import time
 from typing import List, Dict, Optional
-from config import get_config
+from src.config import get_config
 
 class DeviceManager:
     """设备管理器"""
@@ -114,32 +114,113 @@ class DeviceManager:
         return False
 
     def get_dom_tree(self, device_id: str) -> Optional[str]:
-        """获取设备当前页面的DOM树（使用uiautomator）"""
+        """获取设备当前页面的DOM树（优先uiautomator，失败后尝试备用方法）"""
         if not self.adb_available:
-            print("ADB不可用，无法获取DOM树")
+            print("ADB不可用，尝试备用方法获取DOM树...")
+            return self._get_dom_tree_fallback(device_id)
+
+        timeout = get_config('device.dom_timeout', 10)  # 默认10秒超时
+        max_retries = 2  # 最多重试2次
+        last_error = None
+
+        # 方法1: 直接获取uiautomator dump输出（不经过文件）
+        try:
+            result = subprocess.run(
+                ['adb', '-s', device_id, 'shell', 'uiautomator', 'dump', '--compressed', '/dev/fd/1'],
+                capture_output=True,
+                timeout=timeout,
+                check=True
+            )
+            if result.returncode == 0:
+                content = result.stdout.decode('utf-8', errors='ignore')
+                if self._validate_dom_content(content):
+                    return content
+        except Exception as e:
+            last_error = f"直接获取方法失败: {str(e)}"
+            print(last_error)
+
+        # 方法2: 传统文件方式（带重试机制）
+        for attempt in range(max_retries + 1):
+            try:
+                if attempt > 0:
+                    delay = (attempt) * 3  # 指数退避：0, 3, 6秒
+                    print(f"DOM树获取失败，{delay}秒后重试第{attempt+1}次...")
+                    time.sleep(delay)
+
+                # 清除旧文件
+                subprocess.run(['adb', '-s', device_id, 'shell', 'rm', '-f', '/sdcard/ui.xml'],
+                             timeout=5, check=False)
+
+                # 方法2.1: uiautomator dump到文件
+                result = subprocess.run(
+                    ['adb', '-s', device_id, 'shell', 'uiautomator', 'dump', '/sdcard/ui.xml'],
+                    capture_output=True,
+                    timeout=timeout,
+                    check=True
+                )
+
+                # 方法2.2: 直接cat文件内容（避免pull失败）
+                content = subprocess.run(
+                    ['adb', '-s', device_id, 'shell', 'cat', '/sdcard/ui.xml'],
+                    capture_output=True,
+                    timeout=timeout,
+                    check=True
+                ).stdout.decode('utf-8', errors='ignore')
+
+                if self._validate_dom_content(content):
+                    return content
+                else:
+                    print(f"警告：获取的DOM树内容无效 (长度: {len(content) if content else 0})")
+                    raise ValueError("无效的DOM树内容")
+
+            except subprocess.TimeoutExpired as e:
+                last_error = f"第{attempt+1}次获取DOM树超时（{timeout}秒）"
+                print(last_error)
+                if attempt == max_retries:
+                    print(f"获取DOM树最终失败: {str(e)}")
+            except subprocess.CalledProcessError as e:
+                last_error = f"ADB命令执行失败: {e.stderr.decode().strip()}"
+                print(last_error)
+            except Exception as e:
+                last_error = f"意外错误: {str(e)}"
+                print(last_error)
+
+        # 所有尝试失败后使用备用方法
+        print("尝试备用方法获取DOM树...")
+        return self._get_dom_tree_fallback(device_id)
+
+    def _get_dom_tree_fallback(self, device_id: str) -> Optional[str]:
+        """备用方法获取DOM树（使用adb shell dumpsys）"""
+        try:
+            result = subprocess.run(
+                ['adb', '-s', device_id, 'shell', 'dumpsys', 'window', 'windows'],
+                capture_output=True,
+                text=True,
+                timeout=10
+            )
+            if result.returncode == 0 and result.stdout:
+                return self._parse_dumpsys_output(result.stdout)
+        except Exception as e:
+            print(f"备用方法获取DOM树失败: {str(e)}")
+        return None
+
+    def _validate_dom_content(self, content: str) -> bool:
+        """验证DOM内容是否有效"""
+        return content and len(content) > 100 and 'hierarchy' in content.lower()
+
+    def _parse_dumpsys_output(self, output: str) -> Optional[str]:
+        """解析dumpsys window windows输出为简化DOM结构"""
+        # 这里可以添加更复杂的解析逻辑
+        if not output:
             return None
 
-        try:
-            timeout = get_config('device.dom_timeout', 10)
+        # 简单提取关键信息
+        lines = []
+        for line in output.split('\n'):
+            if 'Window#' in line or 'ViewRootImpl@' in line:
+                lines.append(line.strip())
+        return '\n'.join(lines) if lines else None
 
-            # 使用uiautomator dump获取UI层次结构
-            result = subprocess.run([
-                'adb', '-s', device_id, 'shell', 'uiautomator', 'dump', '/sdcard/ui.xml'
-            ], capture_output=True, timeout=timeout)
-
-            if result.returncode == 0:
-                # 获取XML内容
-                pull_result = subprocess.run([
-                    'adb', '-s', device_id, 'pull', '/sdcard/ui.xml', '/tmp/ui.xml'
-                ], capture_output=True, timeout=timeout)
-
-                if pull_result.returncode == 0:
-                    with open('/tmp/ui.xml', 'r', encoding='utf-8') as f:
-                        return f.read()
-        except (subprocess.SubprocessError, IOError) as e:
-            print(f"获取DOM树失败: {e}")
-
-        return None
 
     def validate_device_connection(self, device_id: str) -> bool:
         """验证设备连接状态"""
@@ -153,19 +234,3 @@ class DeviceManager:
         except subprocess.SubprocessError:
             return False
 
-def main():
-    """测试设备管理功能"""
-    dm = DeviceManager()
-
-    print("=== 设备检测测试 ===")
-    devices = dm.get_connected_devices()
-
-    if devices:
-        print(f"发现 {len(devices)} 个设备:")
-        for i, device in enumerate(devices, 1):
-            print(f"  {i}) {device['type']}设备 ({device['id']}) - {device['name']}")
-    else:
-        print("未发现可用设备")
-
-if __name__ == '__main__':
-    main()

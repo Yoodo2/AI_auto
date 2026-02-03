@@ -26,8 +26,15 @@ class Element:
             platform = 'Android'  # 默认Android
 
         locator = self.locator_config.get(platform, {})
+
+        # 检查定位器是否有效
+        if not locator or all(not v for v in locator.values()):
+            print(f"⚠️  警告: {platform}平台的定位器为空，无法执行点击操作")
+            return False
+
         print(f"点击元素 - 平台: {platform}, 定位器: {locator}")
         # 实际实现中会根据具体框架调用点击操作
+        return True
 
     def send_keys(self, text):
         """输入文本"""
@@ -37,7 +44,14 @@ class Element:
             platform = 'Android'
 
         locator = self.locator_config.get(platform, {})
+
+        # 检查定位器是否有效
+        if not locator or all(not v for v in locator.values()):
+            print(f"⚠️  警告: {platform}平台的定位器为空，无法执行输入操作")
+            return False
+
         print(f"输入文本: {text} - 平台: {platform}, 定位器: {locator}")
+        return True
 
     def is_displayed(self):
         """检查元素是否显示"""

@@ -8,10 +8,12 @@ import os
 import tempfile
 from typing import Optional
 import sys
-from config import get_config
-from device_manager import DeviceManager
-from ai_service import AIService
-from code_generator import CodeGenerator
+from src.config import get_config
+from src.device_manager import DeviceManager
+from src.ai_service import AIService
+from src.code_generator import CodeGenerator
+from src.translator import chinese_to_variable_name
+from src.locator_validator import LocatorValidator
 
 class IntegrationManager:
     """集成管理器"""
@@ -72,7 +74,8 @@ class IntegrationManager:
                         f.write(dom_tree)
 
                 # 3. AI分析
-                print("AI分析页面元素...")
+                print("=== AI分析阶段 ===")
+                print("开始AI分析页面元素...")
                 elements_data = self.ai_service.analyze_page_elements(
                     screenshot_path if os.path.exists(screenshot_path) else None,
                     dom_tree,
@@ -83,11 +86,58 @@ class IntegrationManager:
                     result['message'] = 'AI分析未识别到元素'
                     return result
 
-                # 4. 代码生成
-                print(f"生成Page对象代码...")
+                # 输出AI分析结果日志
+                print(f"AI分析完成，识别到 {len(elements_data)} 个元素")
+                print("AI返回的原始元素描述:")
+                for i, element in enumerate(elements_data, 1):
+                    print(f"  [{i}] {element['description']}")
+
+                # 4. 预处理：翻译中文描述为英文变量名
+                print("=== 预处理阶段 ===")
+                print("开始翻译中文描述为英文变量名...")
+                processed_elements = []
+
+                for i, element in enumerate(elements_data, 1):
+                    original_desc = element['description']
+                    english_name = chinese_to_variable_name(original_desc)
+
+                    # 记录翻译日志
+                    has_chinese = any('\u4e00' <= char <= '\u9fff' for char in english_name)
+                    status = "[FAIL] 失败" if has_chinese else "[SUCCESS] 成功"
+                    print(f"  [{i}] '{original_desc}' -> '{english_name}' {status}")
+
+                    # 创建处理后的元素数据
+                    processed_element = element.copy()
+                    processed_element['description'] = original_desc  # 保留原始描述用于注释
+                    processed_element['english_name'] = english_name  # 添加英文变量名
+                    processed_elements.append(processed_element)
+
+                # 5. 代码生成
+                print("=== 代码生成阶段 ===")
+                print("开始生成Page对象代码...")
+
+                # 获取当前设备的类型
+                current_device_type = None
+                if device_id:
+                    for device in devices:
+                        if device['id'] == device_id:
+                            current_device_type = device['type']
+                            break
+
                 file_path, filename, classname = self.code_generator.generate_page_file(
-                    output_dir, page_description, elements_data
+                    output_dir, page_description, processed_elements, current_device_type
                 )
+
+                # 6. 定位器验证
+                print("=== 定位器验证阶段 ===")
+                validator = LocatorValidator(self.device_manager)
+                validation_results = validator.validate_page_file(file_path, device_id)
+                validation_report = validator.generate_validation_report(validation_results)
+                print(validation_report)
+
+                # 统计验证结果
+                valid_count = sum(1 for result in validation_results.values() if result['status'])
+                validation_rate = valid_count / len(validation_results) if validation_results else 0
 
                 result.update({
                     'success': True,
@@ -95,7 +145,10 @@ class IntegrationManager:
                     'file_path': file_path,
                     'filename': filename,
                     'classname': classname,
-                    'elements_count': len(elements_data)
+                    'elements_count': len(elements_data),
+                    'validation_results': validation_results,
+                    'validation_rate': validation_rate,
+                    'valid_count': valid_count
                 })
 
         except Exception as e:
@@ -103,21 +156,3 @@ class IntegrationManager:
 
         return result
 
-def main():
-    """测试集成功能"""
-    im = IntegrationManager()
-    print("=== 集成功能测试 ===")
-
-    result = im.analyze_and_generate_page("登录页面")
-
-    if result['success']:
-        print(f"✅ {result['message']}")
-        print(f"文件: {result['filename']}")
-        print(f"类名: {result['classname']}")
-        print(f"元素数量: {result['elements_count']}")
-        print(f"路径: {result['file_path']}")
-    else:
-        print(f"❌ {result['message']}")
-
-if __name__ == '__main__':
-    main()
