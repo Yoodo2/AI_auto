@@ -1,12 +1,16 @@
 # AI辅助UI自动化Page对象生成工具配置
 
 ai:
-  # AI服务提供商: openai, claude, 或 mock（模拟模式）
-  provider: "openai"
-  # API密钥，建议通过环境变量 OPENAI_API_KEY 设置
-  api_key: ""
-  # 使用的模型
+  # AI服务提供商: openai, qwen3_vl, 或 mock（模拟模式）
+  provider: "qwen3_vl"
+  # API密钥，建议通过环境变量 OPENAI_API_KEY 或 QWEN3_VL_API_KEY 设置
+  api_key: "sk-618eb95be30946859ed54df1fe53acea"
+  # OpenAI使用的模型
   model: "gpt-4-vision-preview"
+  # Qwen3-VL使用的模型
+  qwen3_vl_model: "qwen-vl-plus"
+  # Qwen3-VL API基础URL
+  qwen3_vl_base_url: "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation"
   # 超时时间（秒）
   timeout: 30
 
@@ -34,19 +38,11 @@ logging:
   # 日志文件路径
   file: "ai_page_generator.log"
 
-# 自定义元素命名规则
-naming:
-  # 忽略词列表
-  ignore_words: ["按钮", "输入框", "文本", "图片"]
-  # 替换映射
-  replace_map:
-    登录: "login"
-    注册: "register"
-    设置: "settings"
-    主页: "home"
-    个人中心: "profile"
-    隐私协议: "privacy"
-    同意: "agree"
-    不同意: "disagree"
-    勾选: "check"
-    并退出: "exit"
+# 百度翻译API配置
+baidu_translate:
+  # 百度翻译API应用ID（请在百度翻译开放平台申请）
+  app_id: "20250626002390484"
+  # 百度翻译API密钥
+  secret_key: "HUlZ7ujUF7TspJtrUFaV"
+  # API URL
+  url: "https://fanyi-api.baidu.com/api/trans/vip/translate"
